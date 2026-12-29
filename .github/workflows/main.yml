@@ -30,7 +30,7 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Find Project or Unzip, Fix XML & Build Debug APK
+      - name: Find Project, Fix Files & Build Debug APK
         run: |
           if [ ! -f "settings.gradle.kts" ]; then
             ZIPFILE=$(find . -maxdepth 3 -name "*.zip" | head -n 1)
@@ -45,8 +45,27 @@ jobs:
             exit 1
           fi
           PROJECT_DIR=$(dirname "$SETTINGS")
-          # Fix typo in themes.xml automatically
+          # Fix themes.xml typo
           sed -i 's|</color>|</item>|g' "$PROJECT_DIR/app/src/main/res/values/themes.xml"
+          # Fix literal newlines in MainActivity.kt strings
+          python3 - "$PROJECT_DIR/app/src/main/java/com/st/browser/MainActivity.kt" << 'PY'
+          import sys
+          p = sys.argv[1]
+          txt = open(p, encoding="utf-8").read()
+          txt = txt.replace(
+              '"ডোমেইন: $domain\n\nIssued To: ${cert.issuedTo.cName}\nIssued By: ${cert.issuedBy.cName}\nবৈধ শুরু: ${cert.validNotBeforeDate}\nমেয়াদ শেষ: ${cert.validNotAfterDate}"',
+              '"ডোমেইন: $domain\\n\\nIssued To: ${cert.issuedTo.cName}\\nIssued By: ${cert.issuedBy.cName}\\nবৈধ শুরু: ${cert.validNotBeforeDate}\\nমেয়াদ শেষ: ${cert.validNotAfterDate}"'
+          )
+          txt = txt.replace(
+              '"ডোমেইন: $domain\nএই পেজটির কোনো সক্রিয় SSL সার্টিফিকেট নেই অথবা এটি একটি লোকাল পেজ।"',
+              '"ডোমেইন: $domain\\nএই পেজটির কোনো সক্রিয় SSL সার্টিফিকেট নেই অথবা এটি একটি লোকাল পেজ।"'
+          )
+          txt = txt.replace(
+              '"${o.optString("title")}\n${o.optString("url")}"',
+              '"${o.optString("title")}\\n${o.optString("url")}"'
+          )
+          open(p, "w", encoding="utf-8").write(txt)
+          PY
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           cd "$PROJECT_DIR"
           gradle assembleDebug --no-daemon --stacktrace
