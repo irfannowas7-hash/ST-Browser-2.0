@@ -30,7 +30,7 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Find Project or Unzip & Build Debug APK
+      - name: Find Project or Unzip, Fix XML & Build Debug APK
         run: |
           if [ ! -f "settings.gradle.kts" ]; then
             ZIPFILE=$(find . -maxdepth 3 -name "*.zip" | head -n 1)
@@ -41,12 +41,12 @@ jobs:
           fi
           SETTINGS=$(find . -name "settings.gradle.kts" | head -n 1)
           if [ -z "$SETTINGS" ]; then
-            echo "ERROR: settings.gradle.kts পাওয়া যায়নি! দয়া করে ST-Browser-GitHub-APK.zip ফাইলটি রিপোজিটরিতে আপলোড করুন।"
-            ls -la
+            echo "ERROR: settings.gradle.kts পাওয়া যায়নি!"
             exit 1
           fi
           PROJECT_DIR=$(dirname "$SETTINGS")
-          echo "Building Android project in: $PROJECT_DIR"
+          # Fix typo in themes.xml automatically
+          sed -i 's|</color>|</item>|g' "$PROJECT_DIR/app/src/main/res/values/themes.xml"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           cd "$PROJECT_DIR"
           gradle assembleDebug --no-daemon --stacktrace
