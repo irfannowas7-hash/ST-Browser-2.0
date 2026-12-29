@@ -30,12 +30,30 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: Find Project or Unzip & Build Debug APK
+        run: |
+          if [ ! -f "settings.gradle.kts" ]; then
+            ZIPFILE=$(find . -maxdepth 3 -name "*.zip" | head -n 1)
+            if [ -n "$ZIPFILE" ]; then
+              echo "Unzipping $ZIPFILE..."
+              unzip -o "$ZIPFILE" -d extracted_project
+            fi
+          fi
+          SETTINGS=$(find . -name "settings.gradle.kts" | head -n 1)
+          if [ -z "$SETTINGS" ]; then
+            echo "ERROR: settings.gradle.kts পাওয়া যায়নি! দয়া করে ST-Browser-GitHub-APK.zip ফাইলটি রিপোজিটরিতে আপলোড করুন।"
+            ls -la
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          echo "Building Android project in: $PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          cd "$PROJECT_DIR"
+          gradle assembleDebug --no-daemon --stacktrace
 
       - name: Upload ST Browser APK
         uses: actions/upload-artifact@v4
         with:
           name: ST-Browser-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
